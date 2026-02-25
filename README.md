@@ -1,8 +1,8 @@
-# OmniMerge Universe ⚗️
+# OmniMerge Universe 
 
 A multi-mode merge game where players discover 180+ elements by combining fire, water, earth, and wind to create civilizations, myths, and beyond.
 
-## ⚠️ IMPORTANT: How to Run
+##  IMPORTANT: How to Run
 
 **You MUST use a local server to run this game!** 
 
@@ -102,12 +102,3 @@ files (9)/
 ### Buttons not working?
 Make sure you're running via a local server (http://localhost:8000), NOT by double-clicking index.html (file://). ES modules are blocked on file:// protocol.
 
-### CORS errors in console?
-Use a local server instead of opening the file directly.
-
-### Fonts not loading?
-Ensure you have an internet connection (Google Fonts are loaded externally).
-
-## Credits
-
-Created with ❤️ for merge game enthusiasts!

@@ -1,0 +1,13 @@
+{
+  "tiers": {
+    "BASIC":     { "name": "Basic",     "color": "#7a88b8", "score": 5,    "glowColor": "rgba(122,136,184,0.3)", "particleCount": 12 },
+    "COMMON":    { "name": "Common",    "color": "#4ade80", "score": 10,   "glowColor": "rgba(74,222,128,0.3)", "particleCount": 18 },
+    "UNCOMMON":  { "name": "Uncommon",  "color": "#60a5fa", "score": 25,   "glowColor": "rgba(96,165,250,0.3)", "particleCount": 24 },
+    "RARE":      { "name": "Rare",      "color": "#a78bfa", "score": 60,   "glowColor": "rgba(167,139,250,0.4)", "particleCount": 32 },
+    "EPIC":      { "name": "Epic",      "color": "#f472b6", "score": 120,  "glowColor": "rgba(244,114,182,0.4)", "particleCount": 40 },
+    "LEGENDARY": { "name": "Legendary", "color": "#f5a623", "score": 300,  "glowColor": "rgba(245,166,35,0.5)",  "particleCount": 55 },
+    "MYTHIC":    { "name": "Mythic",    "color": "#a855f7", "score": 700,  "glowColor": "rgba(168,85,247,0.5)",  "particleCount": 70 },
+    "DIVINE":    { "name": "Divine",    "color": "#4cc9f0", "score": 2000, "glowColor": "rgba(76,201,240,0.6)",  "particleCount": 100 }
+  },
+  "order": ["BASIC","COMMON","UNCOMMON","RARE","EPIC","LEGENDARY","MYTHIC","DIVINE"]
+}

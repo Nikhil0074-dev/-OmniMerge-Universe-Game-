@@ -1,0 +1,33 @@
+{
+  "economy": {
+    "startingGold": 100,
+    "goldPerMerge": 2,
+    "goldPerDiscovery": 25,
+    "hintCost": 10,
+    "resetCost": 50
+  },
+  "reputation": {
+    "maxLevel": 10,
+    "xpPerMerge": 5,
+    "xpPerDiscovery": 50,
+    "xpPerRarityMultiplier": {
+      "BASIC": 1, "COMMON": 1.5, "UNCOMMON": 2,
+      "RARE": 3, "EPIC": 5, "LEGENDARY": 10, "MYTHIC": 20, "DIVINE": 50
+    },
+    "levels": [0,100,250,500,1000,2000,4000,7000,12000,20000]
+  },
+  "timeline": {
+    "maxBranches": 8,
+    "stabilityDecayRate": 0.05,
+    "instabilityThreshold": 0.3
+  },
+  "unlock": {
+    "hintUnlockThreshold": 5,
+    "autoHintAfterFailedMerges": 5
+  },
+  "particles": {
+    "gravity": 0.15,
+    "friction": 0.98,
+    "lifespanMs": 1200
+  }
+}

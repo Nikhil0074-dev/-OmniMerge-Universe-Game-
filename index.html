@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniMerge Universe</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<canvas id="starfield-canvas"></canvas>
+<canvas id="particle-canvas"></canvas>
+
+<!-- Mode Select Overlay -->
+<div id="mode-overlay">
+  <div class="overlay-logo">⚗️ OmniMerge<br>Universe</div>
+  <p class="overlay-sub">Discover 180+ elements by merging fire, water, earth &amp; wind into civilizations, myths, and beyond. Each mode is a different universe to explore.</p>
+  <div class="modes-grid">
+    <div class="mode-card selected" onclick="uiSelectMode('genesis',this)">
+      <div class="mode-icon">🌍</div>
+      <div class="mode-title">Genesis Engine</div>
+      <div class="mode-desc">4 primal elements → civilizations → cosmos → singularity. Infinite discovery.</div>
+    </div>
+    <div class="mode-card" onclick="uiSelectMode('evolution',this)">
+      <div class="mode-icon">🐉</div>
+      <div class="mode-title">Mythic Evolution</div>
+      <div class="mode-desc">Evolve creatures from Slime to Ouroboros using DNA-based merging.</div>
+    </div>
+    <div class="mode-card" onclick="uiSelectMode('culinary',this)">
+      <div class="mode-icon">🍳</div>
+      <div class="mode-title">Fusion Kitchen</div>
+      <div class="mode-desc">Combine ingredients with flavor chemistry to reach Culinary Masterpiece.</div>
+    </div>
+    <div class="mode-card" onclick="uiSelectMode('chrono',this)">
+      <div class="mode-icon">⏳</div>
+      <div class="mode-title">ChronoMerge</div>
+      <div class="mode-desc">Merge historical artifacts across eras to reach a Type I Civilization.</div>
+    </div>
+  </div>
+  <button class="overlay-start" onclick="startGame()">⚡ Begin Discovery</button>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚗️</div>
+    <span class="logo-text">OmniMerge Universe</span>
+  </div>
+  <div class="hdr-stats">
+    <div class="stat-chip">🔭 Found <span class="val" id="hdr-found">4</span></div>
+    <div class="stat-chip">⚡ Merges <span class="val" id="hdr-merges">0</span></div>
+    <div class="stat-chip">🏆 Score <span class="val" id="hdr-score">0</span></div>
+    <div class="stat-chip">💰 Gold <span class="val" id="hdr-gold">100</span></div>
+    <div class="stat-chip">Lvl <span class="val" id="hdr-level">1</span></div>
+  </div>
+  <div class="hdr-actions">
+    <button class="hdr-btn" onclick="requestHint()">💡 Hint (10g)</button>
+    <button class="hdr-btn" onclick="clearBoardSlots()">Clear</button>
+    <button class="hdr-btn" onclick="document.getElementById('mode-overlay').style.display='flex'">Modes</button>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<main>
+  <!-- Library -->
+  <div class="sidebar-library">
+    <div class="lib-head">
+      <div class="lib-mode-label" id="lib-mode-label">Element Library</div>
+      <input class="lib-search" id="lib-search" type="text" placeholder="Search…" oninput="handleSearch(this.value)">
+    </div>
+    <div class="cat-tabs" id="cat-tabs"></div>
+    <div class="elem-grid" id="elem-grid"></div>
+  </div>
+
+  <!-- Center Board -->
+  <div id="merge-board-container"></div>
+
+  <!-- Discovery Log -->
+  <div class="sidebar-log">
+    <div class="log-head">
+      <span class="log-title">Discovery Log</span>
+      <span class="log-count" id="log-count">4 / —</span>
+    </div>
+    <div class="log-progress">
+      <div class="prog-labels">
+        <span class="prog-label">Completion</span>
+        <span class="prog-pct" id="prog-pct">—%</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+    <div class="log-list" id="log-list"></div>
+  </div>
+</main>
+
+<div id="toast"></div>
+<div id="drag-ghost"></div>
+
+<script type="module">
+// ════════════════════════════════════════════════════════
+//  index.html — Main Application Controller
+//  Imports from all modules and wires them together.
+// ════════════════════════════════════════════════════════
+
+import { ElementMode }      from './ElementMode.js';
+import { EvolutionMode }    from './EvolutionMode.js';
+import { CulinaryMode }     from './CulinaryMode.js';
+import { TimeTravelMode }   from './TimeTravelMode.js';
+
+import { DiscoverySystem }  from './DiscoverySystem.js';
+import { RuleValidator }    from './RuleValidator.js';
+
+import { EconomySystem }    from './EconomySystem.js';
+import { ReputationSystem } from './ReputationSystem.js';
+import { UnlockSystem }     from './UnlockSystem.js';
+
+import { MergeBoard }       from './MergeBoard.js';
+import { EvolutionView }    from './EvolutionView.js';
+import { KitchenUI }        from './KitchenUI.js';
+import { TimelineUI }       from './TimelineUI.js';
+
+// ── Load Config ──────────────────────────────────────────
+const [rarityConfig, balanceSettings, mergeRules] = await Promise.all([
+  fetch('RarityConfig.json').then(r=>r.json()),
+  fetch('BalanceSettings.json').then(r=>r.json()),
+  fetch('MergeRules.json').then(r=>r.json()),
+]);
+
+const RARITY  = rarityConfig.tiers;
+const RARITY_ORDER = rarityConfig.order;
+
+// ── Game State ───────────────────────────────────────────
+let activeMode     = null;
+let selectedModeId = 'genesis';
+let discovery      = null;
+let economy        = null;
+let reputation     = null;
+let unlockSys      = null;
+let validator      = null;
+let mergeBoard     = null;
+let evoView        = null;
+let kitchenUI      = null;
+let timelineUI     = null;
+let categoryFilter = 'all';
+let searchFilter   = '';
+let totalMerges    = 0;
+let totalScore     = 0;
+let lastCivEvent   = '';
+let lastReview     = '';
+let modeInfoEl     = null;
+
+// ── Starfield ────────────────────────────────────────────
+const sfCanvas = document.getElementById('starfield-canvas');
+const sfCtx    = sfCanvas.getContext('2d');
+let stars = [];
+function initStars() {
+  sfCanvas.width = window.innerWidth; sfCanvas.height = window.innerHeight;
+  stars = Array.from({length:200},()=>({x:Math.random()*sfCanvas.width,y:Math.random()*sfCanvas.height,r:Math.random()*1.2,a:Math.random(),sp:0.004+Math.random()*0.008}));
+}
+function drawStars() {
+  sfCtx.clearRect(0,0,sfCanvas.width,sfCanvas.height);
+  stars.forEach(s=>{ s.a+=s.sp; const al=0.3+0.6*Math.abs(Math.sin(s.a)); sfCtx.beginPath(); sfCtx.arc(s.x,s.y,s.r,0,Math.PI*2); sfCtx.fillStyle=`rgba(200,210,255,${al})`; sfCtx.fill(); });
+  requestAnimationFrame(drawStars);
+}
+initStars(); drawStars();
+window.addEventListener('resize',initStars);
+
+// ── Particle System ──────────────────────────────────────
+const pCanvas = document.getElementById('particle-canvas');
+const pCtx    = pCanvas.getContext('2d');
+let particles = [];
+function resizeP(){pCanvas.width=window.innerWidth;pCanvas.height=window.innerHeight;}
+resizeP(); window.addEventListener('resize',resizeP);
+function spawnParticles(x,y,color='#f5a623',count=30){
+  for(let i=0;i<count;i++){
+    const angle=(Math.PI*2/count)*i+Math.random()*.5;
+    const speed=2+Math.random()*5;
+    particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-2,life:1,color,size:3+Math.random()*5,decay:.02+Math.random()*.03});
+  }
+}
+function drawParticles(){
+  pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.vx*=0.98;p.life-=p.decay;pCtx.globalAlpha=Math.max(0,p.life);pCtx.beginPath();pCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);pCtx.fillStyle=p.color;pCtx.fill();});
+  pCtx.globalAlpha=1;requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+// ── Toast ────────────────────────────────────────────────
+let toastTimer;
+window.showToast = function(msg, color='#f5a623') {
+  const t = document.getElementById('toast');
+  t.innerHTML = msg; t.style.borderColor = color;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 3500);
+};
+
+// ── Mode Selection UI ────────────────────────────────────
+window.uiSelectMode = function(modeId, el) {
+  selectedModeId = modeId;
+  document.querySelectorAll('.mode-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+};
+
+// ── Build Mode Instance ──────────────────────────────────
+function buildMode(modeId) {
+  const rules = mergeRules[modeId] || [];
+  switch(modeId) {
+    case 'genesis':   return new ElementMode(rules);
+    case 'evolution': return new EvolutionMode(rules);
+    case 'culinary':  return new CulinaryMode(rules);
+    case 'chrono':    return new TimeTravelMode(rules, balanceSettings);
+  }
+}
+
+// ── Start Game ───────────────────────────────────────────
+window.startGame = function() {
+  document.getElementById('mode-overlay').style.display = 'none';
+  initGame(selectedModeId);
+};
+
+function initGame(modeId) {
+  activeMode  = buildMode(modeId);
+  discovery   = new DiscoverySystem();
+  validator   = new RuleValidator(modeId);
+  economy     = new EconomySystem(balanceSettings.economy);
+  reputation  = new ReputationSystem(balanceSettings.reputation);
+  unlockSys   = new UnlockSystem(balanceSettings.unlock);
+  totalMerges = 0; totalScore = 0; lastCivEvent = ''; lastReview = '';
+
+  // Subscribe discovery events
+  discovery.on('discover', el => {
+    unlockSys.onDiscovery(el.id);
+    renderLibrary(); renderDiscoveryLog();
+  });
+  discovery.on('milestone', m => {
+    showToast(`🏆 MILESTONE: <b>${m.reward}</b> ${m.emoji}`, '#4cc9f0');
+  });
+
+  // Subscribe economy
+  economy.onChange(({balance}) => {
+    document.getElementById('hdr-gold').textContent = balance;
+  });
+
+  // Subscribe reputation
+  reputation.onChange(({level, levelUp}) => {
+    document.getElementById('hdr-level').textContent = level;
+    if(levelUp) showToast(`⬆️ Level Up! You are now <b>Level ${level}</b>`, '#06d6a0');
+  });
+
+  // Unlock starters
+  activeMode.starters.forEach(id => {
+    const el = activeMode.getElement(id);
+    if(el) { el.discover(); discovery._discovered.set(id, {element:el,mergeCount:0}); }
+  });
+
+  // Init UI
+  document.getElementById('lib-mode-label').textContent = activeMode.label;
+  buildCategoryTabs();
+  renderLibrary();
+  renderDiscoveryLog();
+  updateStats();
+
+  // Init mode-specific UI panel
+  const boardContainer = document.getElementById('merge-board-container');
+
+  // Inject extra panel above board for mode-specific info
+  if(modeInfoEl) modeInfoEl.remove();
+  modeInfoEl = document.createElement('div');
+  modeInfoEl.id = 'mode-info-panel';
+  modeInfoEl.style.cssText = 'width:100%;max-width:480px;';
+  boardContainer.prepend(modeInfoEl);
+
+  // Init merge board
+  mergeBoard = new MergeBoard(boardContainer, {
+    onMerge:      handleMerge,
+    onSlotChange: handleSlotChange,
+  });
+
+  evoView    = new EvolutionView();
+  kitchenUI  = new KitchenUI();
+  timelineUI = new TimelineUI();
+
+  showToast(`${activeMode.emoji} ${activeMode.label} — ${activeMode.starters.length} elements unlocked! Start merging.`, '#f5a623');
+}
+
+// ── Slot changed — update mode-specific panel ────────────
+function handleSlotChange({slot, id}) {
+  updateModePanel();
+}
+
+function updateModePanel() {
+  if(!modeInfoEl) return;
+  const slotA = mergeBoard?.slotA;
+  const slotB = mergeBoard?.slotB;
+
+  if(activeMode.id === 'evolution') {
+    const dnaA = slotA ? activeMode.getDNA?.(slotA) : null;
+    const dnaB = slotB ? activeMode.getDNA?.(slotB) : null;
+    const score = dnaA && dnaB ? activeMode.getPairingScore?.(slotA,slotB) : null;
+    evoView.render(modeInfoEl, {dnaA, dnaB, pairingScore: score});
+  } else if(activeMode.id === 'culinary') {
+    const score = slotA && slotB ? activeMode.getFlavorsHarmony?.(slotA,slotB) : null;
+    const cust  = activeMode.activeCustomer;
+    kitchenUI.render(modeInfoEl, {customer:cust, harmonyScore:score, lastReview});
+  } else if(activeMode.id === 'chrono') {
+    timelineUI.render(modeInfoEl, {
+      stability:   activeMode.timelineStability ?? 1,
+      civSummary:  activeMode.civSummary,
+      lastEvent:   lastCivEvent,
+    });
+  } else {
+    modeInfoEl.innerHTML = '';
+  }
+}
+
+// ── Merge Handler ─────────────────────────────────────────
+function handleMerge(idA, idB) {
+  // Validate
+  const ctx = { discovered: new Set(discovery.getDiscovered()) };
+  const { valid, reason } = validator.validate(idA, idB, ctx);
+  if(!valid) { showToast(`⚠️ ${reason}`, '#ef4444'); return; }
+
+  totalMerges++;
+  document.getElementById('hdr-merges').textContent = totalMerges;
+
+  // Resolve
+  const resultId = activeMode.merge(idA, idB);
+
+  const btn    = document.querySelector('.mb-btn');
+  const btnRect= btn?.getBoundingClientRect();
+  const px     = btnRect ? btnRect.left + btnRect.width/2 : window.innerWidth/2;
+  const py     = btnRect ? btnRect.top  + btnRect.height/2 : window.innerHeight/2;
+
+  if(!resultId) {
+    // Failed merge
+    spawnParticles(px, py, '#ef4444', 12);
+    mergeBoard.showNoResult();
+    unlockSys.onFailedMerge();
+    return;
+  }
+
+  const element = activeMode.getElement(resultId);
+  if(!element) return;
+
+  const rarityKey   = element.rarity;
+  const rarityData  = RARITY[rarityKey] || RARITY.BASIC;
+  const { isNew, milestone } = discovery.discover(element);
+
+  // Economy & reputation
+  economy.onMerge(isNew);
+  const xpEarned = reputation.onMerge(isNew, rarityKey);
+
+  if(isNew) {
+    totalScore += rarityData.score;
+    document.getElementById('hdr-score').textContent = totalScore.toLocaleString();
+    showToast(`${element.emoji} <b>${element.name}</b> discovered! +${rarityData.score} pts`, rarityData.color);
+  }
+
+  // Particles
+  spawnParticles(px, py, rarityData.color, rarityData.particleCount);
+
+  // Mode-specific post-process
+  let extraInfo = '';
+  if(activeMode.id === 'chrono' && isNew) {
+    const civEvent = activeMode.processDiscovery?.(resultId);
+    if(civEvent) { lastCivEvent = civEvent.event; extraInfo = civEvent.event; }
+  }
+  if(activeMode.id === 'culinary' && isNew) {
+    const review = activeMode.serveToCustomer?.(resultId);
+    if(review) { lastReview = review.review; extraInfo = review.review; }
+  }
+
+  // Render result
+  mergeBoard.showResult({
+    element,
+    rarity: rarityData.name,
+    isNew,
+    extraInfo,
+  });
+
+  // Sync slot content (result element can be dragged into next slot)
+  updateStats();
+  updateModePanel();
+
+  // Flash chip in library
+  if(isNew) {
+    setTimeout(()=>{
+      const chip = document.querySelector(`.elem-chip[data-id="${resultId}"]`);
+      if(chip){ chip.classList.add('new-unlock'); chip.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    }, 300);
+  }
+}
+
+// ── Category Tabs ─────────────────────────────────────────
+function buildCategoryTabs() {
+  const cats = new Set();
+  discovery.getDiscovered().forEach(id=>{
+    const el = activeMode.getElement(id);
+    if(el) cats.add(el.category);
+  });
+  const tabsEl = document.getElementById('cat-tabs');
+  tabsEl.innerHTML = `<div class="cat-tab active" onclick="handleCatTab('all',this)">All</div>`;
+  cats.forEach(cat => {
+    const t = document.createElement('div');
+    t.className = 'cat-tab';
+    t.textContent = cat.charAt(0).toUpperCase()+cat.slice(1);
+    t.onclick = function(){ handleCatTab(cat,this); };
+    tabsEl.appendChild(t);
+  });
+}
+
+window.handleCatTab = function(cat, el) {
+  categoryFilter = cat;
+  document.querySelectorAll('.cat-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderLibrary();
+};
+
+window.handleSearch = function(q) {
+  searchFilter = q.toLowerCase();
+  renderLibrary();
+};
+
+// ── Render Library ────────────────────────────────────────
+function renderLibrary() {
+  const grid = document.getElementById('elem-grid');
+  grid.innerHTML = '';
+
+  const rarityIdx = id => RARITY_ORDER.indexOf(id);
+
+  const items = discovery.getDiscovered()
+    .map(id => activeMode.getElement(id)).filter(Boolean)
+    .filter(el => categoryFilter === 'all' || el.category === categoryFilter)
+    .filter(el => !searchFilter || el.name.toLowerCase().includes(searchFilter))
+    .sort((a,b) => rarityIdx(a.rarity) - rarityIdx(b.rarity));
+
+  if(items.length === 0) {
+    grid.innerHTML = `<div style="width:100%;text-align:center;padding:18px;color:var(--muted);font-size:.75rem">No elements</div>`;
+    return;
+  }
+
+  items.forEach(el => {
+    const rarityKey = el.rarity.toLowerCase();
+    const chip = document.createElement('div');
+    chip.className = `elem-chip rarity-${rarityKey}`;
+    chip.dataset.id = el.id;
+    chip.draggable = true;
+    chip.title = el.description;
+    chip.innerHTML = `<div class="chip-emoji">${el.emoji}</div><div class="chip-name">${el.name}</div>`;
+
+    chip.addEventListener('dragstart', e=>{
+      window._dragging = el.id;
+      chip.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', el.id);
+      const ghost = document.getElementById('drag-ghost');
+      ghost.textContent = el.emoji; ghost.style.display='block';
+    });
+    chip.addEventListener('dragend', ()=>{
+      chip.classList.remove('dragging');
+      document.getElementById('drag-ghost').style.display='none';
+    });
+    chip.addEventListener('click', ()=>chipClicked(el.id, el));
+
+    grid.appendChild(chip);
+  });
+
+  // Rebuild category tabs when new elements discovered
+  buildCategoryTabs();
+}
+
+// Ghost follows mouse
+document.addEventListener('dragover', e=>{
+  const g = document.getElementById('drag-ghost');
+  g.style.left = e.clientX+'px'; g.style.top = e.clientY+'px';
+});
+
+// ── Chip Click — fill slot ────────────────────────────────
+function chipClicked(id, element) {
+  if(!mergeBoard.slotA) fillBoardSlot('a', id, element);
+  else if(!mergeBoard.slotB) fillBoardSlot('b', id, element);
+  else fillBoardSlot('a', id, element);
+}
+
+function fillBoardSlot(slot, id, element) {
+  if(!element) element = activeMode.getElement(id);
+  mergeBoard.fillSlot(slot, id, element);
+  updateModePanel();
+}
+
+// Expose to MergeBoard for drag-drop
+window._getElement = id => activeMode?.getElement(id);
+window._fillBoardSlot = fillBoardSlot;
+
+// ── Discovery Log ─────────────────────────────────────────
+function renderDiscoveryLog() {
+  const list = document.getElementById('log-list');
+  list.innerHTML = '';
+
+  RARITY_ORDER.slice().reverse().forEach(rarKey => {
+    const items = discovery.getDiscovered()
+      .map(id => activeMode.getElement(id)).filter(e => e && e.rarity === rarKey);
+    if(!items.length) return;
+
+    const tierEl = document.createElement('div');
+    tierEl.className = 'tier-label';
+    tierEl.textContent = `${RARITY[rarKey].name} (${items.length})`;
+    list.appendChild(tierEl);
+
+    items.sort((a,b)=>a.name.localeCompare(b.name)).forEach(el => {
+      const rk = el.rarity.toLowerCase();
+      const item = document.createElement('div');
+      item.className = 'log-item';
+      item.title = el.description;
+      item.innerHTML = `
+        <div class="log-emoji">${el.emoji}</div>
+        <div class="log-info">
+          <div class="log-name r-${rk}">${el.name}</div>
+          <div class="log-recipe">${getRecipeStr(el.id, mergeRules[activeMode.id])}</div>
+        </div>
+        <div class="rarity-dot dot-${rk}"></div>
+      `;
+      item.onclick = () => chipClicked(el.id, el);
+      list.appendChild(item);
+    });
+  });
+}
+
+function getRecipeStr(resultId, rules) {
+  if(!rules) return '(starter)';
+  const r = rules.find(([,, res]) => res === resultId);
+  if(!r) return '(starter element)';
+  const eA = activeMode.getElement(r[0]);
+  const eB = activeMode.getElement(r[1]);
+  return eA && eB ? `${eA.emoji}${eA.name} + ${eB.emoji}${eB.name}` : '(starter element)';
+}
+
+// ── Stats ─────────────────────────────────────────────────
+function updateStats() {
+  const total = activeMode.totalElements;
+  const found = discovery.count;
+  const pct   = discovery.completionPercent(total);
+  document.getElementById('hdr-found').textContent   = found;
+  document.getElementById('log-count').textContent   = `${found} / ${total}`;
+  document.getElementById('prog-pct').textContent    = pct+'%';
+  document.getElementById('prog-fill').style.width   = pct+'%';
+}
+
+// ── Hint ──────────────────────────────────────────────────
+window.requestHint = function() {
+  if(!economy.canAfford(economy.hintCost)) {
+    showToast('💸 Not enough gold for a hint!', '#ef4444'); return;
+  }
+  const disc = new Set(discovery.getDiscovered());
+  const hint = activeMode.getHint?.(disc);
+  if(!hint) { showToast('🎉 You\'ve found all reachable combinations — keep exploring!'); return; }
+  economy.spend(economy.hintCost);
+  const eA = activeMode.getElement(hint.a);
+  const eB = activeMode.getElement(hint.b);
+  if(eA && eB) {
+    showToast(`💡 Try: ${eA.emoji} <b>${eA.name}</b> + ${eB.emoji} <b>${eB.name}</b>`, '#06d6a0');
+  }
+};
+
+window.clearBoardSlots = function() {
+  mergeBoard?.clearAll();
+  updateModePanel();
+};
+
+// ── Keyboard Shortcuts ────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if(e.key === 'Enter' && mergeBoard?.slotA && mergeBoard?.slotB) {
+    handleMerge(mergeBoard.slotA, mergeBoard.slotB);
+  }
+  if(e.key === 'Escape') clearBoardSlots();
+  if(e.key.toLowerCase() === 'h') requestHint();
+});
+
+// ── Override MergeBoard slot fill to also pass element data ─
+// Patch the drop handler to look up element data from activeMode
+const originalFillSlot = MergeBoard.prototype.fillSlot;
+MergeBoard.prototype.fillSlot = function(slot, id, element) {
+  if(!element && window._getElement) element = window._getElement(id);
+  originalFillSlot.call(this, slot, id, element);
+};
+
+</script>
+</body>
+</html>
